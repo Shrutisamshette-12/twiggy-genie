@@ -1,69 +1,113 @@
-import Image from "next/image";
+"use client";
+import { useChat } from "@ai-sdk/react";
+import { getToolName, isToolUIPart } from "ai";
+import { useState, type FormEvent } from "react";
+
+const box = "border rounded p-2 w-full bg-transparent";
+const button = "rounded bg-orange-600 text-white px-4 py-2";
 
 export default function Home() {
+  const [loggedIn, setLoggedIn] = useState(false);
+  return loggedIn ? <Chat /> : <Auth done={() => setLoggedIn(true)} />;
+}
+
+function Auth({ done }: { done: () => void }) {
+  const [mode, setMode] = useState("signup");
+  const [error, setError] = useState("");
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.currentTarget));
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      body: JSON.stringify({ ...data, mode }),
+    });
+    if (res.ok) return done();
+    setError((await res.json().catch(() => null))?.error ?? "Something went wrong");
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <form onSubmit={submit} className="max-w-sm mx-auto p-6 flex flex-col gap-3">
+      <h1 className="text-2xl font-bold">Twiggy Genie</h1>
+      <input name="email" type="email" placeholder="Email" required className={box} />
+      <input name="password" type="password" placeholder="Password (8+ characters)" required className={box} />
+      {mode === "signup" && (
+        <>
+          <input name="address" placeholder="Address" required className={box} />
+          <select name="city" className={box}>
+            {["Pune", "Mumbai", "Bengaluru", "Delhi", "Hyderabad", "Chennai"].map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <select name="diet" className={box}>
+            {["veg", "jain", "eggetarian", "nonveg"].map((d) => <option key={d}>{d}</option>)}
+          </select>
+          <input name="allergens" placeholder="Allergens, e.g. peanut, dairy" className={box} />
+          <input name="budget" type="number" min="1" defaultValue="500" className={box} />
+        </>
+      )}
+      {error && <p className="text-red-600">{error}</p>}
+      <button className={button}>{mode === "signup" ? "Sign up" : "Log in"}</button>
+      <button type="button" className="underline" onClick={() => setMode(mode === "signup" ? "login" : "signup")}>
+        {mode === "signup" ? "I already have an account" : "Create an account"}
+      </button>
+    </form>
+  );
+}
+
+function Chat() {
+  const { messages, sendMessage, status, error } = useChat();
+  const [text, setText] = useState("");
+  const busy = status === "submitted" || status === "streaming";
+
+  // Live cart: replay the tool results, the latest one wins
+  let cart: { items: any[]; total: number } = { items: [], total: 0 };
+  for (const part of messages.flatMap((m) => m.parts)) {
+    if (!isToolUIPart(part) || part.state !== "output-available") continue;
+    const data = (part.output as any)?.structuredContent;
+    if (data?.items && getToolName(part) !== "track_order") cart = data;
+    if (getToolName(part) === "place_order" && data?.order_id) cart = { items: [], total: 0 };
+  }
+
+  function send(e: FormEvent) {
+    e.preventDefault();
+    if (!text.trim() || busy) return;
+    sendMessage({ text });
+    setText("");
+  }
+
+  return (
+    <main className="max-w-4xl mx-auto p-4 flex flex-col md:flex-row gap-4">
+      <section className="flex-1 flex flex-col gap-3">
+        <h1 className="text-xl font-bold">Twiggy Genie</h1>
+        {messages.map((m) => (
+          <div key={m.id} className="border rounded p-3">
+            <b>{m.role === "user" ? "You" : "Genie"}</b>
+            {m.parts.map((part, i) => {
+              if (part.type === "text") return <p key={i} className="whitespace-pre-wrap">{part.text}</p>;
+              if (!isToolUIPart(part)) return null;
+              return (
+                <details key={i} className="text-sm opacity-70">
+                  <summary>🔧 {getToolName(part)} ({part.state})</summary>
+                  <pre className="overflow-x-auto">
+                    {JSON.stringify({ input: part.input, output: (part.output as any)?.content?.[0]?.text }, null, 2)}
+                  </pre>
+                </details>
+              );
+            })}
+          </div>
+        ))}
+        {busy && <p>Genie is working…</p>}
+        {error && <p className="text-red-600">Something went wrong: {error.message}</p>}
+        <form onSubmit={send} className="flex gap-2">
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Something spicy under ₹300" className={box} />
+          <button disabled={busy} className={button}>Send</button>
+        </form>
+      </section>
+      <aside className="md:w-64 border rounded p-3 h-fit">
+        <h2 className="font-bold">Cart</h2>
+        {cart.items.length === 0 && <p>Empty</p>}
+        {cart.items.map((i) => <p key={i.dish_id}>{i.qty} × {i.name} (₹{i.price})</p>)}
+        <p className="font-bold">Total: ₹{cart.total}</p>
+      </aside>
+    </main>
   );
 }
