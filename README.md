@@ -1,4 +1,4 @@
-# Twiggy Genie
+﻿# Twiggy Genie
 
 Food ordering over MCP: a commerce backend, a remote MCP server and a chat agent (Genie) that uses the same MCP tools.
 
@@ -29,7 +29,7 @@ Tools: search_restaurants, get_menu, add_to_cart, view_cart, preview_order, plac
 | Item | Status |
 |---|---|
 | M1 Auth and profile | Done |
-| M2 Commerce logic, order simulator | Done, exposed through the MCP tools (no separate REST routes) |
+| M2 Commerce API, order simulator | Done: REST at /api/commerce (bearer token). GET action=search, menu, cart, order; POST action=add, preview, place, cancel |
 | M3 MCP server | Done |
 | M4 Genie agent | Done |
 | M5 Guardrails in code | Done |

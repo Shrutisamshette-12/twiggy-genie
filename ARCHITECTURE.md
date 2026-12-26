@@ -1,4 +1,4 @@
-# Architecture
+﻿# Architecture
 
 ```mermaid
 flowchart LR
@@ -31,6 +31,6 @@ flowchart LR
 ## Trade-offs
 - **One Next.js app:** one deploy, but the parts cannot scale separately.
 - **Status from timestamps:** no background worker is needed on Vercel, but statuses follow a fixed timeline.
-- **No separate REST commerce API:** MCP tools call the library directly. REST routes could be added on the same functions.
+- **One logic layer, two doors:** REST (/api/commerce) and MCP call the same functions, so guardrails cannot differ.
 - **City-centre distance:** simple, but delivery times are approximate.
 - **External MCP clients:** the server enforces the confirmation id, but cannot prove their user said yes, and confirm_large is set by the client.
