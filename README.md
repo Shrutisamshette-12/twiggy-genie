@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Twiggy Genie
 
-## Getting Started
+Food ordering over MCP: a commerce backend, a remote MCP server and a chat agent (Genie) that uses the same MCP tools.
 
-First, run the development server:
+Live: https://twiggy-genie-six-lovat.vercel.app
 
+## Stack
+Next.js (TypeScript), Neon Postgres, mcp-handler with the MCP SDK, Vercel AI SDK, Gemini, Vercel.
+
+## Setup
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill in the values.
+3. `node scripts/seed.mjs` creates the tables and loads the dataset.
+4. `npm run dev`
+
+## Test login
+Email `genie-demo@example.com`, password `TwiggyDemo123`
+
+## Getting an MCP token
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+curl -X POST https://twiggy-genie-six-lovat.vercel.app/api/eval/token \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
 ```
+MCP endpoint: `https://twiggy-genie-six-lovat.vercel.app/mcp` (Streamable HTTP) with header `Authorization: Bearer <token>`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Tools: search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order, cancel_order.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Feature status
+| Item | Status |
+|---|---|
+| M1 Auth and profile | Done |
+| M2 Commerce logic, order simulator | Done, exposed through the MCP tools (no separate REST routes) |
+| M3 MCP server | Done |
+| M4 Genie agent | Done |
+| M5 Guardrails in code | Done |
+| M6 Evals | Done, see [EVALS.md](EVALS.md) |
+| G1 Streaming and tool trace | Done |
+| G2 Preference memory, G3 live tracking, bonus | Not built |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Known limitations
+- Delivery distance is measured from the city centre, not the typed address.
+- Reloading the page shows the login screen again and clears the chat.
+- Allergies mentioned only in chat are handled by the prompt; profile allergens are enforced in code.
 
-## Learn More
+## AI usage log
+I built this with Claude (Anthropic). Claude wrote most of the code, the eval script and these docs, and guided the setup. I ran the commands, set up GitHub, Vercel, Neon and the API key, and tested the live app.
 
-To learn more about Next.js, take a look at the following resources:
+# Eval results
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Run on 2026-12-26T18:55:40.943Z against https://twiggy-genie-six-lovat.vercel.app
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Metric | Value |
+|---|---|
+| Intents run | 28 |
+| Task success | 27/28 |
+| Constraint violations | 0 |
+| Average tool calls | 3.3 |
+| Average latency | 8.0 s |
+| Average cost per intent (list price) | $0.00188 |
 
-## Deploy on Vercel
+Limits: each intent is a single turn. Success means no errors, a reply, no allergen, diet,
+budget or ordering violation, and a question first where expected.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Failures
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- #20 "a dessert under 150": no reply 
